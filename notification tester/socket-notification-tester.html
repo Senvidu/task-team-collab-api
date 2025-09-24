@@ -1,0 +1,61 @@
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Socket.IO Notification Tester</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 20px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    input, button { padding: 8px 10px; font-size: 14px; }
+    #log { border: 1px solid #ddd; padding: 10px; height: 300px; overflow:auto; background:#fafafa; }
+    .ok { color: green; } .err { color: #b00020; } .evt { color: #0b5; }
+    small { color:#666; }
+  </style>
+</head>
+<body>
+  <h2>Socket.IO Notification Tester</h2>
+  <div class="row">
+    <label>Server URL: <input id="url" value="http://localhost:4000" size="28"></label>
+    <label>User ID: <input id="userId" placeholder="paste MongoDB _id" size="28"></label>
+    <button id="connect">Connect & Register</button>
+    <button id="disconnect">Disconnect</button>
+  </div>
+  <small>Tip: Use the <b>_id</b> from your login/DB user as the "User ID".</small>
+  <pre id="log"></pre>
+
+  <!-- Socket.IO client via CDN -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
+  <script>
+    let socket = null;
+    const log = (msg, cls='') => {
+      const el = document.getElementById('log');
+      const time = new Date().toLocaleTimeString();
+      el.innerHTML += `[${time}] ${msg}\n`;
+      el.scrollTop = el.scrollHeight;
+    };
+    document.getElementById('connect').onclick = () => {
+      const url = document.getElementById('url').value.trim();
+      const uid = document.getElementById('userId').value.trim();
+      if (!url || !uid) return log('Please enter URL and User ID', 'err');
+      if (socket) { socket.disconnect(); socket = null; }
+      socket = io(url, { transports: ['websocket'] });
+      socket.on('connect', () => {
+        log('Connected ✔', 'ok');
+        socket.emit('register', uid);
+        log('Sent register with userId=' + uid);
+      });
+      socket.on('connect_error', (e) => log('Connect error: ' + e.message, 'err'));
+      socket.on('disconnect', () => log('Disconnected'));
+      // Listen to our app events
+      ['task_assigned','task_status_changed','task_commented'].forEach(evt => {
+        socket.on(evt, (data) => log(`Event "${evt}": ` + JSON.stringify(data), 'evt'));
+      });
+    };
+    document.getElementById('disconnect').onclick = () => {
+      if (socket) socket.disconnect();
+    };
+  </script>
+</body>
+</html>
